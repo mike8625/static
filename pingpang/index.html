@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="dark">
+<title>Table Tennis · 三维乒乓球</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<canvas id="game-canvas"></canvas>
+
+<!-- ================= HUD ================= -->
+<div id="hud" class="hidden">
+  <div id="score-wrap">
+    <div id="scoreboard" class="glass">
+      <span id="tag-player" class="tag">你</span>
+      <span id="score-player" class="num">0</span>
+      <span class="colon">:</span>
+      <span id="score-com" class="num">0</span>
+      <span id="tag-com" class="tag">COM</span>
+    </div>
+    <div id="match-info">21 分制 · 每 5 球换发</div>
+    <div id="serve-badge" class="glass">你发球</div>
+  </div>
+
+  <div id="aim-panel" class="glass">
+    <div class="aim-title">落点选择</div>
+    <div id="aim-grid">
+      <div class="aim-cell" data-row="0" data-col="0">Q</div>
+      <div class="aim-cell" data-row="0" data-col="1">W</div>
+      <div class="aim-cell" data-row="0" data-col="2">E</div>
+      <div class="aim-cell" data-row="1" data-col="0">A</div>
+      <div class="aim-cell" data-row="1" data-col="1">S</div>
+      <div class="aim-cell" data-row="1" data-col="2">D</div>
+      <div class="aim-cell" data-row="2" data-col="0">Z</div>
+      <div class="aim-cell" data-row="2" data-col="1">X</div>
+      <div class="aim-cell" data-row="2" data-col="2">C</div>
+    </div>
+    <div class="aim-legend">远 / 中 / 近 · 左 / 中 / 右</div>
+  </div>
+
+  <div id="hint-bar" class="glass">鼠标移动跑位 · 左/中/右键三档挥拍</div>
+</div>
+
+<div id="flash">
+  <div id="flash-main"></div>
+  <div id="flash-sub"></div>
+</div>
+
+<!-- ================= Title ================= -->
+<div id="title-screen" class="screen">
+  <div class="title-inner">
+    <div class="kicker">Table Tennis · HTML Edition</div>
+    <h1>TABLE <span>TENNIS</span></h1>
+    <p class="subtitle">3D乒乓球 · HTML 复刻版</p>
+    <div class="title-buttons">
+      <button id="btn-start" class="btn primary big">开始游戏</button>
+      <button id="btn-howto" class="btn ghost">操作说明</button>
+      <button id="btn-settings-title" class="btn ghost">设置</button>
+      <button id="btn-fullscreen-title" class="btn ghost">全屏 / 窗口</button>
+    </div>
+    <div class="title-tip">
+      鼠标移动跑位 · 左/中/右键三档挥拍 · 自动判断搓球 / 弧圈 / 扣杀 · QWE / ASD / ZXC 选择落点 · ESC 暂停<br>
+      比赛模式与规则仿照原作：5 / 11 / 21 分制，发球轮换与乒乓规则一致
+    </div>
+    <div class="title-foot">球员皮肤、场馆挡板、观众席均可在设置中即时切换并自动保存。</div>
+  </div>
+</div>
+
+<!-- ================= Howto ================= -->
+<div id="howto-screen" class="screen modal hidden">
+  <div class="panel">
+    <div class="panel-head">
+      <h2>操作说明</h2>
+      <button class="icon-btn" id="howto-x">×</button>
+    </div>
+    <div class="panel-body howto">
+      <table>
+        <tr><th>操作</th><th>作用</th></tr>
+        <tr><td>移动鼠标</td><td>左右移动鼠标横向跑位；鼠标在屏幕竖直中线时球员正好站到球台前，继续向下移动后退，向上推保持前压</td></tr>
+        <tr><td><kbd>左键</kbd></td><td>反手位挥拍（力量 1）；发球阶段第一次点击抛球，第二次点击要在球落到台面之前击出。击球方式由来球自动判断</td></tr>
+        <tr><td><kbd>中键</kbd></td><td>双手挥拍（力量 2）</td></tr>
+        <tr><td><kbd>右键</kbd></td><td>正手位挥拍（力量 3）；浏览器右键菜单已禁用</td></tr>
+        <tr><td>自动击球动作</td><td>出台低球 → 快拨（上旋）；过网偏高的球 → 拉弧圈（前冲强上旋）；肩以上高球 → 扣杀；台内低球 → 搓球（下旋）</td></tr>
+        <tr><td><kbd>Q</kbd><kbd>W</kbd><kbd>E</kbd> / <kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / <kbd>Z</kbd><kbd>X</kbd><kbd>C</kbd></td><td>九宫格选择回球落点：上排压底线、中排中场、下排近网；左右列对应左右两侧。对方台面会用红色标记显示当前目标，实际落点会在标记附近随机偏移</td></tr>
+        <tr><td><kbd>J</kbd><kbd>K</kbd><kbd>L</kbd></td><td>与左/中/右键等价的挥拍快捷键（力量 1 / 2 / 3）</td></tr>
+        <tr><td><kbd>ESC</kbd></td><td>暂停 / 继续</td></tr>
+      </table>
+      <p class="note">
+        计分规则与原作一致：5 分制先到 5 分，每球换发；11 分制每 2 球换发，10 平后每球换发，需净胜 2 分；
+        21 分制每 5 球换发，20 平后每球换发，需净胜 2 分。发球方连续发完规定球数后交换发球权。
+        发球时球必须先落在本方台面，再越过球网落到对方台面，否则判发球失误、对方得分。
+        抛球后如果没击中球（球落台或落地），同样判发球失误、对方得分。
+        接球时必须等球在本方台面弹起后才能回击，球还没落台就挥拍会打空。
+        对手等级 Easy / Normal / Hard / Tsuborish 影响跑动速度、落点精度、球速与接球失误率（Easy 失误最多）。
+      </p>
+    </div>
+  </div>
+</div>
+
+<!-- ================= Pause ================= -->
+<div id="pause-screen" class="screen modal hidden">
+  <div class="panel small-panel">
+    <div class="panel-head"><h2>已暂停</h2></div>
+    <div class="pause-buttons">
+      <button id="btn-resume" class="btn primary">继续比赛</button>
+      <button id="btn-howto-pause" class="btn ghost">操作说明</button>
+      <button id="btn-fullscreen-pause" class="btn ghost">全屏 / 窗口</button>
+      <button id="btn-restart" class="btn ghost">重新开始</button>
+      <button id="btn-quit-title" class="btn ghost">返回主菜单</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= Match end ================= -->
+<div id="end-screen" class="screen modal hidden">
+  <div class="panel small-panel">
+    <h2 id="end-title">胜利</h2>
+    <div id="end-score" class="end-score">0 : 0</div>
+    <div class="pause-buttons">
+      <button id="btn-again" class="btn primary">再来一局</button>
+      <button id="btn-end-title" class="btn ghost">返回主菜单</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= Settings ================= -->
+<div id="settings-screen" class="screen modal hidden">
+  <div class="panel">
+    <div class="panel-head">
+      <h2>设置</h2>
+      <button class="icon-btn" id="settings-x">×</button>
+    </div>
+    <div class="panel-body">
+
+      <section class="set-block">
+        <h3>球员皮肤</h3>
+        <div class="two-col">
+          <div class="skin-card">
+            <h4>我方球员</h4>
+            <div class="chips" id="skin-chips-player"></div>
+            <div class="grid2">
+              <label class="field">上衣<input type="color" id="player-shirt"></label>
+              <label class="field">短裤<input type="color" id="player-shorts"></label>
+              <label class="field">肤色<input type="color" id="player-skin"></label>
+              <label class="field">头发<input type="color" id="player-hair"></label>
+            </div>
+            <div class="row">
+              <label class="field">脸型
+                <select id="player-face"></select>
+              </label>
+              <label class="filebtn">上传脸图<input type="file" id="player-facefile" accept="image/*"></label>
+              <button class="mini plain" id="player-facereset">清除照片</button>
+            </div>
+            <div class="row">
+              <button class="mini" id="player-random">随机配色</button>
+              <span class="note" id="player-face-note"></span>
+            </div>
+          </div>
+          <div class="skin-card">
+            <h4>对手 COM</h4>
+            <div class="chips" id="skin-chips-com"></div>
+            <div class="grid2">
+              <label class="field">上衣<input type="color" id="com-shirt"></label>
+              <label class="field">短裤<input type="color" id="com-shorts"></label>
+              <label class="field">肤色<input type="color" id="com-skin"></label>
+              <label class="field">头发<input type="color" id="com-hair"></label>
+            </div>
+            <div class="row">
+              <label class="field">脸型
+                <select id="com-face"></select>
+              </label>
+              <label class="filebtn">上传脸图<input type="file" id="com-facefile" accept="image/*"></label>
+              <button class="mini plain" id="com-facereset">清除照片</button>
+            </div>
+            <div class="row">
+              <button class="mini" id="com-random">随机配色</button>
+              <span class="note" id="com-face-note"></span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="set-block">
+        <h3>我方球员显示</h3>
+        <div class="grid3">
+          <label class="field">显示模式
+            <select id="render-mode">
+              <option value="normal">正常</option>
+              <option value="transparent">半透明（Transparent）</option>
+              <option value="wireframe">线框（Wireframe）</option>
+              <option value="armonly">仅手臂（ArmOnly）</option>
+            </select>
+          </label>
+        </div>
+        <p class="note" style="margin-top:10px;">显示模式只影响我方球员，对面的 COM 球员始终保持正常显示。</p>
+      </section>
+
+      <section class="set-block">
+        <h3>场馆 · 挡板 · 观众</h3>
+        <div class="chips" id="venue-chips"></div>
+        <div class="grid3">
+          <label class="field">挡板颜色<input type="color" id="barrier-color"></label>
+          <label class="field">球颜色
+            <select id="ball-color">
+              <option value="#f5f5f5">白色</option>
+              <option value="#ff9a3d">橙色</option>
+              <option value="#ffe45c">黄色</option>
+            </select>
+          </label>
+          <label class="field">观众席
+            <select id="crowd-enabled">
+              <option value="1">开启</option>
+              <option value="0">关闭</option>
+            </select>
+          </label>
+          <label class="field">观众密度
+            <input type="range" id="crowd-density" min="1" max="4" step="1">
+          </label>
+          <label class="filebtn">上传墙面图<input type="file" id="wall-upload" accept="image/*"></label>
+          <button class="mini" id="wall-reset">清除墙面图</button>
+        </div>
+        <p class="note" id="wall-note" style="margin-top:10px;">挡板与观众会随场馆主题变化，可单独改挡板颜色或上传整张墙面贴图。</p>
+      </section>
+
+      <section class="set-block">
+        <h3>对战</h3>
+        <div class="grid3">
+          <label class="field">电脑等级
+            <select id="difficulty">
+              <option value="easy">Easy 简单</option>
+              <option value="normal">Normal 普通</option>
+              <option value="hard">Hard 困难</option>
+              <option value="tsuborish">Tsuborish 超强</option>
+            </select>
+          </label>
+          <label class="field">落点选择面板
+            <select id="aim-panel-mode">
+              <option value="show">显示</option>
+              <option value="dim">半透明（默认）</option>
+              <option value="hide">不显示</option>
+            </select>
+          </label>
+          <label class="field">胜利分数
+            <select id="match-target">
+              <option value="5">5 分制（每球换发）</option>
+              <option value="11">11 分制（每 2 球换发）</option>
+              <option value="21">21 分制（每 5 球换发）</option>
+            </select>
+          </label>
+          <label class="field">视角
+            <select id="camera-mode">
+              <option value="follow">跟随视角</option>
+              <option value="broadcast">转播视角</option>
+            </select>
+          </label>
+          <label class="field">鼠标灵敏度
+            <input type="range" id="sensitivity" min="0.4" max="2" step="0.05">
+          </label>
+          <label class="field">音量
+            <input type="range" id="volume" min="0" max="1" step="0.05">
+          </label>
+          <label class="field">自动全屏
+            <select id="auto-fullscreen">
+              <option value="0">关闭</option>
+              <option value="1">开始比赛时全屏</option>
+            </select>
+          </label>
+          <label class="field">球的拖尾
+            <select id="trail-enabled">
+              <option value="1">开启</option>
+              <option value="0">关闭</option>
+            </select>
+          </label>
+        </div>
+      </section>
+
+    </div>
+    <div class="panel-foot">
+      <button id="settings-reset" class="btn ghost">恢复默认</button>
+      <button id="settings-close" class="btn primary">完成</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script src="three.min.js"></script>
+<script src="js/data.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/player.js"></script>
+<script src="js/game.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>
